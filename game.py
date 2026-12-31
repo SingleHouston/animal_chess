@@ -1428,6 +1428,8 @@ class AnimalChessGame:
 
     def handle_mouse_click(self, pos, perspective=None):
         """处理鼠标点击"""
+        # 棋盘尺寸随布局变化（board_left 模式格子更小、位置右移），先同步再换算
+        self._sync_rules_layout(compact=False)
         if perspective is not None:
             self.ui.set_perspective(perspective)
 
@@ -1793,16 +1795,26 @@ class AnimalChessGame:
                 self.ui.tr("robot_thinking"), True, HIGHLIGHT_COLOR)
             surface.blit(img, img.get_rect(center=(self.ui.play_width // 2, 74)))
 
+    def _sync_rules_layout(self, compact=False):
+        """规则说明布局：单窗口双棋盘放侧边栏；单棋盘/双窗口放棋盘左侧"""
+        if not compact and not (self.dual_mode and not self.two_window):
+            self.ui.set_rules_layout("board_left")
+        else:
+            self.ui.set_rules_layout("sidebar")
+
     def _draw_view(self, surface, perspective, compact=False):
         """绘制单个视角（红方视角或黑方视角）
 
         compact=True 时只画棋盘区（单窗口双棋盘的左视图），
         省略对局面板/操作说明/按钮/棋谱（只保留一份在右视图）
         """
+        self._sync_rules_layout(compact)
         self.ui.set_perspective(perspective)
         surface.fill(EMPTY_FILLED_COLOR)
 
         self.ui.draw_game_area(surface)
+        if self.ui.rules_layout == "board_left" and not compact:
+            self.ui.draw_board_rules(surface, SCORE_COLOR)
         if not compact:
             self.ui.draw_sidebar(surface)
 
@@ -1812,7 +1824,8 @@ class AnimalChessGame:
         for piece in self.board.all_pieces():
             center = self.ui.board_to_pixel(*piece.pos)
             piece.draw(surface, center, self.ui.piece_font,
-                       selected=(piece is self.selected_piece))
+                       selected=(piece is self.selected_piece),
+                       radius=self.ui.piece_radius)
 
         self.ui.draw_legal_moves(surface, self.board, self.legal_moves)
         self.ui.draw_turn_indicator(

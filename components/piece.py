@@ -34,9 +34,9 @@ class Piece:
     def ui_color(self):
         return RED if self.color == RED_SIDE else BLACK
 
-    def draw(self, screen, center, font, selected=False):
+    def draw(self, screen, center, font, selected=False, radius=None):
         cx, cy = int(center[0]), int(center[1])
-        radius = PIECE_RADIUS
+        radius = radius or PIECE_RADIUS
 
         pygame.draw.circle(screen, PIECE_SHADOW, (cx + 2, cy + 3), radius)
         pygame.draw.circle(screen, WOOD_LINE, (cx, cy), radius)

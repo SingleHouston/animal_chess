@@ -203,6 +203,12 @@ class UI:
         self.instruct_small_font = get_font(14)
         self.rules_font = get_font(14)
 
+        # 规则说明布局：双窗口双棋盘放侧边栏双列；单棋盘放棋盘左侧（更宽裕）
+        self.rules_layout = "sidebar"
+        self.cell_size = CELL_SIZE
+        self.board_left = BOARD_LEFT
+        self.piece_radius = PIECE_RADIUS
+
         self.notes_pos = (self.play_width // 2, self.height // 2 - block_size * 2)
         self.header_pos = (self.play_width + block_size // 2, int(block_size * 0.8))
         self.instruct_pos = (self.play_width + block_size // 2, int(block_size * 2.1))
@@ -238,6 +244,25 @@ class UI:
         self.scrollbar_dragging = False
         self._drag_grab_offset = 0
 
+    def set_rules_layout(self, layout):
+        """切换规则说明位置与棋盘尺寸。
+
+        "sidebar"    单窗口双棋盘：棋盘原大居中，规则在侧边栏与按键双列
+        "board_left" 其它模式（单棋盘/双窗口）：棋盘略缩小并右移，
+                     左侧让出一整列放玩法说明（纵向空间更宽裕）
+        """
+        self.rules_layout = layout
+        if layout == "board_left":
+            self.cell_size = 54
+            self.piece_radius = 24
+            self.board_left = 156
+            self.piece_font = get_font(26, bold=True)
+        else:
+            self.cell_size = CELL_SIZE
+            self.piece_radius = PIECE_RADIUS
+            self.board_left = BOARD_LEFT
+            self.piece_font = get_font(30, bold=True)
+
     def set_perspective(self, perspective):
         self.perspective = perspective
 
@@ -260,14 +285,14 @@ class UI:
         if self.perspective == BLACK_SIDE:
             col = BOARD_COLS - 1 - col
             row = BOARD_ROWS - 1 - row
-        return (BOARD_LEFT + col * CELL_SIZE + CELL_SIZE // 2,
-                BOARD_TOP + row * CELL_SIZE + CELL_SIZE // 2)
+        return (self.board_left + col * self.cell_size + self.cell_size // 2,
+                BOARD_TOP + row * self.cell_size + self.cell_size // 2)
 
     def pixel_to_board(self, pos):
         x, y = pos
         # 画布坐标可能是 float，先转 int 再取格子（// 对 float 返回 float）
-        col = int((x - BOARD_LEFT) // CELL_SIZE)
-        row = int((y - BOARD_TOP) // CELL_SIZE)
+        col = int((x - self.board_left) // self.cell_size)
+        row = int((y - BOARD_TOP) // self.cell_size)
         if self.perspective == BLACK_SIDE:
             col = BOARD_COLS - 1 - col
             row = BOARD_ROWS - 1 - row
@@ -285,10 +310,10 @@ class UI:
         title = title_font.render(self.tr("title"), True, SCORE_COLOR)
         screen.blit(title, title.get_rect(center=(self.play_width // 2, 36)))
 
-        grid_w = BOARD_COLS * CELL_SIZE
-        grid_h = BOARD_ROWS * CELL_SIZE
+        grid_w = BOARD_COLS * self.cell_size
+        grid_h = BOARD_ROWS * self.cell_size
         frame_rect = pygame.Rect(
-            BOARD_LEFT - FRAME_PADDING,
+            self.board_left - FRAME_PADDING,
             BOARD_TOP - FRAME_PADDING,
             grid_w + FRAME_PADDING * 2,
             grid_h + FRAME_PADDING * 2,
@@ -308,9 +333,9 @@ class UI:
         if self.perspective == BLACK_SIDE:
             col = BOARD_COLS - 1 - col
             row = BOARD_ROWS - 1 - row
-        return pygame.Rect(BOARD_LEFT + col * CELL_SIZE,
-                           BOARD_TOP + row * CELL_SIZE,
-                           CELL_SIZE, CELL_SIZE)
+        return pygame.Rect(self.board_left + col * self.cell_size,
+                           BOARD_TOP + row * self.cell_size,
+                           self.cell_size, self.cell_size)
 
     def _draw_cells(self, screen):
         """交替色的草地格 + 小河水面"""
@@ -320,13 +345,14 @@ class UI:
                 if (col, row) in RIVER_CELLS:
                     pygame.draw.rect(screen, RIVER_COLOR, rect)
                     # 水波纹
+                    aw = max(12, self.cell_size // 3)
                     for i in range(2):
-                        wy = rect.top + 18 + i * 22
+                        wy = rect.top + self.cell_size // 3 + i * self.cell_size // 3
                         pygame.draw.arc(screen, RIVER_DEEP,
-                                        (rect.left + 8, wy - 6, 20, 12),
+                                        (rect.left + 6, wy - 6, aw, 12),
                                         0, math.pi, 2)
                         pygame.draw.arc(screen, RIVER_DEEP,
-                                        (rect.left + 34, wy - 6, 20, 12),
+                                        (rect.left + 8 + aw, wy - 6, aw, 12),
                                         0, math.pi, 2)
                 else:
                     shade = WOOD_LIGHT if (col + row) % 2 == 0 else (222, 176, 112)
@@ -337,35 +363,37 @@ class UI:
         for color, den in DENS.items():
             rect = self._cell_screen_rect(*den)
             cx, cy = rect.center
-            pygame.draw.circle(screen, DEN_COLOR, (cx, cy), CELL_SIZE // 3, 3)
-            pygame.draw.circle(screen, DEN_COLOR, (cx, cy), CELL_SIZE // 5, 2)
+            pygame.draw.circle(screen, DEN_COLOR, (cx, cy), self.cell_size // 3, 3)
+            pygame.draw.circle(screen, DEN_COLOR, (cx, cy), self.cell_size // 5, 2)
             label = self.small_piece_font.render("穴", True, DEN_COLOR)
             screen.blit(label, label.get_rect(center=(cx, cy)))
         for traps in TRAPS.values():
             for trap in traps:
                 rect = self._cell_screen_rect(*trap)
                 cx, cy = rect.center
-                r = CELL_SIZE // 3
+                r = self.cell_size // 3
                 pygame.draw.line(screen, TRAP_COLOR, (cx - r, cy - r), (cx + r, cy + r), 3)
                 pygame.draw.line(screen, TRAP_COLOR, (cx - r, cy + r), (cx + r, cy - r), 3)
                 pygame.draw.circle(screen, TRAP_COLOR, (cx, cy), r, 2)
 
     def _draw_grid_lines(self, screen):
         for row in range(BOARD_ROWS + 1):
-            y = BOARD_TOP + row * CELL_SIZE
+            y = BOARD_TOP + row * self.cell_size
             pygame.draw.line(screen, WOOD_LINE,
-                             (BOARD_LEFT, y), (BOARD_LEFT + BOARD_COLS * CELL_SIZE, y), 2)
+                             (self.board_left, y),
+                             (self.board_left + BOARD_COLS * self.cell_size, y), 2)
         for col in range(BOARD_COLS + 1):
-            x = BOARD_LEFT + col * CELL_SIZE
+            x = self.board_left + col * self.cell_size
             pygame.draw.line(screen, WOOD_LINE,
-                             (x, BOARD_TOP), (x, BOARD_TOP + BOARD_ROWS * CELL_SIZE), 2)
+                             (x, BOARD_TOP),
+                             (x, BOARD_TOP + BOARD_ROWS * self.cell_size), 2)
 
     def draw_last_move(self, screen, last_move):
         if last_move is None:
             return
         for pos in (last_move.from_pos, last_move.to_pos):
             cx, cy = self.board_to_pixel(*pos)
-            r = PIECE_RADIUS + 4
+            r = self.piece_radius + 4
             pygame.draw.circle(screen, HIGHLIGHT_COLOR, (cx, cy), r, 2)
 
     def draw_legal_moves(self, screen, board, legal_moves):
@@ -375,10 +403,10 @@ class UI:
                 pygame.draw.circle(screen, LEGAL_DOT_COLOR, (cx, cy), 7)
                 pygame.draw.circle(screen, WOOD_LINE, (cx, cy), 7, 1)
             else:
-                pygame.draw.circle(screen, CAPTURE_RING_COLOR, (cx, cy), PIECE_RADIUS + 3, 3)
+                pygame.draw.circle(screen, CAPTURE_RING_COLOR, (cx, cy), self.piece_radius + 3, 3)
 
     def draw_turn_indicator(self, screen, current_turn, in_check):
-        board_bottom = BOARD_TOP + BOARD_ROWS * CELL_SIZE + FRAME_PADDING
+        board_bottom = BOARD_TOP + BOARD_ROWS * self.cell_size + FRAME_PADDING
         turn_label = self.tr("red_turn") if current_turn == RED_SIDE else self.tr("black_turn")
         turn_color = RED if current_turn == RED_SIDE else WHITE
         text = self.bottom_font.render(turn_label, True, turn_color)
@@ -397,11 +425,23 @@ class UI:
         header = self.status_font.render(self.tr("panel"), True, SCORE_COLOR)
         screen.blit(header, self.header_pos)
 
-    # 面板说明区布局：左列玩法规则 + 右列按键说明
-    RULES_COL_W = 132   # 左列宽度
+    # 面板说明区布局：双窗口双棋盘时左列玩法规则 + 右列按键说明
+    RULES_COL_W = 132   # 侧边栏规则列宽度
+    BOARD_RULES_W = 122  # 棋盘左侧规则列宽度
 
     def draw_instructions(self, screen, color):
-        """左列绘制玩法/获胜规则，右列绘制原按键操作说明"""
+        """绘制操作说明；规则说明位置取决于布局：
+
+        - sidebar 布局（单窗口双棋盘）：规则与按键在侧边栏双列并排
+        - board_left 布局（单棋盘/双窗口）：侧边栏恢复按键单列，
+          玩法规则由 draw_board_rules 画到棋盘左侧空列
+        """
+        if self.rules_layout == "board_left":
+            self._draw_keys_column(screen, color, self.instruct_pos[0],
+                                   self.play_width + self.sidebar_width - self.block_size // 2,
+                                   full_font=True)
+            return
+
         x, y = self.instruct_pos
         keys_x = x + self.RULES_COL_W + 8
         keys_right = self.play_width + self.sidebar_width - self.block_size // 2
@@ -428,20 +468,50 @@ class UI:
             cy += 1  # 条目间距
         screen.set_clip(prev_clip)
 
-        # 右列：原操作说明（只显示当前语言，按键列右对齐，小一号字体适配窄列）
+        # 右列：按键说明（窄列小字体）
+        self._draw_keys_column(screen, color, keys_x, keys_right, full_font=False)
+
+    def _draw_keys_column(self, screen, color, x, right, full_font):
+        """按键说明列：desc 左对齐、按键右对齐"""
+        y = self.instruct_pos[1]
         text_idx = 1 if self.lang == "zh" else 2
         key_idx = 0 if self.lang == "zh" else 1
-        row_step = 34
+        font = self.instruct_font if full_font else self.instruct_small_font
+        row_step = self.instruct_row_h if full_font else 34
+        key_col_x = x + 220 if full_font else None
         for i, entry in enumerate(INSTRUCTIONS):
             key = entry[0]
             if isinstance(key, (tuple, list)):  # 鼠标动作的"按键"也是双语的
                 key = key[key_idx]
             desc = entry[text_idx]
             row_y = y + i * row_step
-            desc_img = self.instruct_small_font.render(desc, True, color)
-            key_img = self.instruct_small_font.render(key, True, color)
-            screen.blit(desc_img, (keys_x, row_y))
-            screen.blit(key_img, (keys_right - key_img.get_width(), row_y))
+            desc_img = font.render(desc, True, color)
+            key_img = font.render(key, True, color)
+            screen.blit(desc_img, (x, row_y))
+            if full_font:
+                screen.blit(key_img, (key_col_x, row_y))
+            else:
+                screen.blit(key_img, (right - key_img.get_width(), row_y))
+
+    def draw_board_rules(self, screen, color):
+        """board_left 布局：在棋盘左侧空列绘制玩法/获胜规则"""
+        x = 8
+        top = BOARD_TOP - 20
+        bottom = BOARD_TOP + BOARD_ROWS * self.cell_size
+        head = self.subtitle_font.render(self.tr("col_rules"), True, HIGHLIGHT_COLOR)
+        screen.blit(head, (x, top))
+        clip = pygame.Rect(2, top + 22, self.board_left - 24, bottom - top - 22)
+        prev_clip = screen.get_clip()
+        screen.set_clip(clip)
+        row_h = self.rules_font.get_height() + 2
+        cy = top + 26
+        for line in RULES_LINES[self.lang]:
+            for seg in self._wrap_text(line, self.BOARD_RULES_W):
+                img = self.rules_font.render(seg, True, color)
+                screen.blit(img, (x, cy))
+                cy += row_h
+            cy += 5  # 条目间距（左侧空间宽裕，放松行距）
+        screen.set_clip(prev_clip)
 
     def _wrap_text(self, text, max_w):
         """按渲染宽度折行；中文按字符切，英文按单词切，超长词按字符拆"""
@@ -482,7 +552,7 @@ class UI:
         """在棋盘下方绘制双方吃子得分"""
         text = self.bottom_font.render(
             f'{self.tr("score")}: {red_score} : {black_score}', True, SCORE_COLOR)
-        board_bottom = BOARD_TOP + BOARD_ROWS * CELL_SIZE + FRAME_PADDING
+        board_bottom = BOARD_TOP + BOARD_ROWS * self.cell_size + FRAME_PADDING
         screen.blit(text, text.get_rect(center=(self.play_width // 2, board_bottom + 84)))
 
     def draw_text(self, screen, text, subtext=None):
