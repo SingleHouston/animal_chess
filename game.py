@@ -1796,11 +1796,8 @@ class AnimalChessGame:
             surface.blit(img, img.get_rect(center=(self.ui.play_width // 2, 74)))
 
     def _sync_rules_layout(self, compact=False):
-        """规则说明布局：单窗口双棋盘放侧边栏；单棋盘/双窗口放棋盘左侧"""
-        if not compact and not (self.dual_mode and not self.two_window):
-            self.ui.set_rules_layout("board_left")
-        else:
-            self.ui.set_rules_layout("sidebar")
+        """三栏布局：compact=双棋盘左视图（无面板），否则左玩法面板+右操作面板"""
+        self.ui.set_board_layout(compact)
 
     def _draw_view(self, surface, perspective, compact=False):
         """绘制单个视角（红方视角或黑方视角）
@@ -1813,9 +1810,8 @@ class AnimalChessGame:
         surface.fill(EMPTY_FILLED_COLOR)
 
         self.ui.draw_game_area(surface)
-        if self.ui.rules_layout == "board_left" and not compact:
-            self.ui.draw_board_rules(surface, SCORE_COLOR)
         if not compact:
+            self.ui.draw_rules_pane(surface)
             self.ui.draw_sidebar(surface)
 
         last_move = self.board.history[-1] if self.board.history else None

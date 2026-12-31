@@ -42,7 +42,7 @@ TEXTS = {
         "level_easy": "初级",
         "level_medium": "中级",
         "level_hard": "高级",
-        "col_rules": "玩法",
+        "col_rules": "玩法说明",
         "col_keys": "按键",
     },
     "en": {
@@ -71,7 +71,7 @@ TEXTS = {
         "level_easy": "Easy",
         "level_medium": "Medium",
         "level_hard": "Hard",
-        "col_rules": "Rules",
+        "col_rules": "Game Rules",
         "col_keys": "Keys",
     },
 }
@@ -184,7 +184,11 @@ class UI:
         self.perspective = RED_SIDE
         self.lang = DEFAULT_LANG
 
-        self.play_width = block_size * PLAY_AREA_COL
+        # 三栏布局：左侧玩法说明面板（与右边栏等宽对称）| 中间棋盘 | 右侧边栏
+        self.left_panel_w = LEFT_PANEL_COL * BASE_BLOCK_SIZE
+        self.play_area_w = block_size * PLAY_AREA_COL
+
+        self.play_width = self.left_panel_w + block_size * PLAY_AREA_COL
         self.sidebar_width = block_size * SIDEBAR_COL
 
         self.title_font = get_font(44, bold=True)
@@ -201,13 +205,14 @@ class UI:
         self.bottom_font = get_font(22, bold=True)
         self.instruct_font = get_font(20)
         self.instruct_small_font = get_font(14)
-        self.rules_font = get_font(14)
+        self.rules_font = get_font(16)
 
-        # 规则说明布局：双窗口双棋盘放侧边栏双列；单棋盘放棋盘左侧（更宽裕）
-        self.rules_layout = "sidebar"
+        self.compact_layout = False      # 双棋盘左视图（无面板）时为 True
         self.cell_size = CELL_SIZE
-        self.board_left = BOARD_LEFT
         self.piece_radius = PIECE_RADIUS
+        self.board_area_x = self.left_panel_w
+        self.board_left = BOARD_LEFT
+        self.board_cx = self.board_area_x + self.play_area_w // 2
 
         self.notes_pos = (self.play_width // 2, self.height // 2 - block_size * 2)
         self.header_pos = (self.play_width + block_size // 2, int(block_size * 0.8))
@@ -244,24 +249,14 @@ class UI:
         self.scrollbar_dragging = False
         self._drag_grab_offset = 0
 
-    def set_rules_layout(self, layout):
-        """切换规则说明位置与棋盘尺寸。
-
-        "sidebar"    单窗口双棋盘：棋盘原大居中，规则在侧边栏与按键双列
-        "board_left" 其它模式（单棋盘/双窗口）：棋盘略缩小并右移，
-                     左侧让出一整列放玩法说明（纵向空间更宽裕）
-        """
-        self.rules_layout = layout
-        if layout == "board_left":
-            self.cell_size = 54
-            self.piece_radius = 24
-            self.board_left = 156
-            self.piece_font = get_font(26, bold=True)
-        else:
-            self.cell_size = CELL_SIZE
-            self.piece_radius = PIECE_RADIUS
-            self.board_left = BOARD_LEFT
-            self.piece_font = get_font(30, bold=True)
+    def set_board_layout(self, compact):
+        """切换棋盘区域布局：compact=双棋盘左视图（无左右面板，画布从 0 开始）"""
+        self.compact_layout = compact
+        self.board_area_x = 0 if compact else self.left_panel_w
+        self.board_left = (self.board_area_x
+                           + (self.play_area_w - BOARD_COLS * CELL_SIZE) // 2)
+        self.board_cx = self.board_area_x + self.play_area_w // 2
+        self.notes_pos = (self.board_cx, self.height // 2 - self.block_size * 2)
 
     def set_perspective(self, perspective):
         self.perspective = perspective
@@ -302,13 +297,14 @@ class UI:
 
     def draw_game_area(self, screen):
         """绘制游戏区域与斗兽棋棋盘（格子 + 小河 + 陷阱 + 兽穴）"""
-        screen.fill(BACKGROUND_COLOR, rect=(0, 0, self.play_width, self.height))
+        screen.fill(BACKGROUND_COLOR,
+                    rect=(self.board_area_x, 0, self.play_area_w, self.height))
         pygame.draw.rect(screen, BORDER_COLOR,
-                         rect=(0, 0, self.play_width, self.height), width=1)
+                         rect=(self.board_area_x, 0, self.play_area_w, self.height), width=1)
 
         title_font = self.title_font if self.lang == "zh" else self.notes_font
         title = title_font.render(self.tr("title"), True, SCORE_COLOR)
-        screen.blit(title, title.get_rect(center=(self.play_width // 2, 36)))
+        screen.blit(title, title.get_rect(center=(self.board_cx, 36)))
 
         grid_w = BOARD_COLS * self.cell_size
         grid_h = BOARD_ROWS * self.cell_size
@@ -410,11 +406,11 @@ class UI:
         turn_label = self.tr("red_turn") if current_turn == RED_SIDE else self.tr("black_turn")
         turn_color = RED if current_turn == RED_SIDE else WHITE
         text = self.bottom_font.render(turn_label, True, turn_color)
-        screen.blit(text, text.get_rect(center=(self.play_width // 2, board_bottom + 20)))
+        screen.blit(text, text.get_rect(center=(self.board_cx, board_bottom + 20)))
 
         if in_check:
             warn = self.bottom_font.render(self.tr("check"), True, HIGHLIGHT_COLOR)
-            screen.blit(warn, warn.get_rect(center=(self.play_width // 2, board_bottom + 50)))
+            screen.blit(warn, warn.get_rect(center=(self.board_cx, board_bottom + 50)))
 
     def draw_sidebar(self, screen):
         """绘制侧边栏"""
@@ -425,93 +421,42 @@ class UI:
         header = self.status_font.render(self.tr("panel"), True, SCORE_COLOR)
         screen.blit(header, self.header_pos)
 
-    # 面板说明区布局：双窗口双棋盘时左列玩法规则 + 右列按键说明
-    RULES_COL_W = 132   # 侧边栏规则列宽度
-    BOARD_RULES_W = 122  # 棋盘左侧规则列宽度
-
     def draw_instructions(self, screen, color):
-        """绘制操作说明；规则说明位置取决于布局：
-
-        - sidebar 布局（单窗口双棋盘）：规则与按键在侧边栏双列并排
-        - board_left 布局（单棋盘/双窗口）：侧边栏恢复按键单列，
-          玩法规则由 draw_board_rules 画到棋盘左侧空列
-        """
-        if self.rules_layout == "board_left":
-            self._draw_keys_column(screen, color, self.instruct_pos[0],
-                                   self.play_width + self.sidebar_width - self.block_size // 2,
-                                   full_font=True)
-            return
-
-        x, y = self.instruct_pos
-        keys_x = x + self.RULES_COL_W + 8
-        keys_right = self.play_width + self.sidebar_width - self.block_size // 2
-
-        # 列标题
-        rules_head = self.subtitle_font.render(self.tr("col_rules"), True, HIGHLIGHT_COLOR)
-        keys_head = self.subtitle_font.render(self.tr("col_keys"), True, HIGHLIGHT_COLOR)
-        screen.blit(rules_head, (x, y - 22))
-        screen.blit(keys_head, (keys_x, y - 22))
-
-        # 左列：玩法规则（小字体按宽度换行，裁剪到按钮行上方）
-        clip = pygame.Rect(self.play_width + 2, y - 24,
-                           self.RULES_COL_W + 18,
-                           self.lang_btn_rect.y - y + 18)
-        prev_clip = screen.get_clip()
-        screen.set_clip(clip)
-        row_h = self.rules_font.get_height() + 1
-        cy = y
-        for line in RULES_LINES[self.lang]:
-            for seg in self._wrap_text(line, self.RULES_COL_W):
-                img = self.rules_font.render(seg, True, color)
-                screen.blit(img, (x, cy))
-                cy += row_h
-            cy += 1  # 条目间距
-        screen.set_clip(prev_clip)
-
-        # 右列：按键说明（窄列小字体）
-        self._draw_keys_column(screen, color, keys_x, keys_right, full_font=False)
-
-    def _draw_keys_column(self, screen, color, x, right, full_font):
-        """按键说明列：desc 左对齐、按键右对齐"""
+        """右侧边栏的按键操作说明（单列，desc 左对齐、按键列固定偏移）"""
+        x = self.instruct_pos[0]
+        right = self.play_width + self.sidebar_width - self.block_size // 2
         y = self.instruct_pos[1]
         text_idx = 1 if self.lang == "zh" else 2
         key_idx = 0 if self.lang == "zh" else 1
-        font = self.instruct_font if full_font else self.instruct_small_font
-        row_step = self.instruct_row_h if full_font else 34
-        key_col_x = x + 220 if full_font else None
         for i, entry in enumerate(INSTRUCTIONS):
             key = entry[0]
             if isinstance(key, (tuple, list)):  # 鼠标动作的"按键"也是双语的
                 key = key[key_idx]
             desc = entry[text_idx]
-            row_y = y + i * row_step
-            desc_img = font.render(desc, True, color)
-            key_img = font.render(key, True, color)
+            row_y = y + i * self.instruct_row_h
+            desc_img = self.instruct_font.render(desc, True, color)
+            key_img = self.instruct_font.render(key, True, color)
             screen.blit(desc_img, (x, row_y))
-            if full_font:
-                screen.blit(key_img, (key_col_x, row_y))
-            else:
-                screen.blit(key_img, (right - key_img.get_width(), row_y))
+            screen.blit(key_img, (x + 220, row_y))
 
-    def draw_board_rules(self, screen, color):
-        """board_left 布局：在棋盘左侧空列绘制玩法/获胜规则"""
-        x = 8
-        top = BOARD_TOP - 20
-        bottom = BOARD_TOP + BOARD_ROWS * self.cell_size
-        head = self.subtitle_font.render(self.tr("col_rules"), True, HIGHLIGHT_COLOR)
-        screen.blit(head, (x, top))
-        clip = pygame.Rect(2, top + 22, self.board_left - 24, bottom - top - 22)
-        prev_clip = screen.get_clip()
-        screen.set_clip(clip)
-        row_h = self.rules_font.get_height() + 2
-        cy = top + 26
+    def draw_rules_pane(self, screen):
+        """左侧玩法说明面板：与右侧边栏等宽对称，宽松排版展示规则"""
+        w = self.left_panel_w
+        pygame.draw.rect(screen, BORDER_COLOR, rect=(0, 0, w, self.height), width=1)
+
+        header = self.status_font.render(self.tr("col_rules"), True, SCORE_COLOR)
+        screen.blit(header, (self.block_size // 2, self.header_pos[1]))
+
+        x = self.block_size // 2 + 4
+        max_w = w - self.block_size - 12
+        row_h = self.rules_font.get_height() + 3
+        cy = self.instruct_pos[1]  # 与右侧按键说明同一起始高度，视觉对称
         for line in RULES_LINES[self.lang]:
-            for seg in self._wrap_text(line, self.BOARD_RULES_W):
-                img = self.rules_font.render(seg, True, color)
+            for seg in self._wrap_text(line, max_w):
+                img = self.rules_font.render(seg, True, SCORE_COLOR)
                 screen.blit(img, (x, cy))
                 cy += row_h
-            cy += 5  # 条目间距（左侧空间宽裕，放松行距）
-        screen.set_clip(prev_clip)
+            cy += 8  # 条目间距（左栏空间宽裕，排版放松）
 
     def _wrap_text(self, text, max_w):
         """按渲染宽度折行；中文按字符切，英文按单词切，超长词按字符拆"""
@@ -553,7 +498,7 @@ class UI:
         text = self.bottom_font.render(
             f'{self.tr("score")}: {red_score} : {black_score}', True, SCORE_COLOR)
         board_bottom = BOARD_TOP + BOARD_ROWS * self.cell_size + FRAME_PADDING
-        screen.blit(text, text.get_rect(center=(self.play_width // 2, board_bottom + 84)))
+        screen.blit(text, text.get_rect(center=(self.board_cx, board_bottom + 84)))
 
     def draw_text(self, screen, text, subtext=None):
         """绘制游戏状态文本；text 是状态键（如 'GAME BEGIN'），subtext 是文案 key"""
