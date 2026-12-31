@@ -230,8 +230,9 @@ class UI:
 
     def pixel_to_board(self, pos):
         x, y = pos
-        col = (x - BOARD_LEFT) // CELL_SIZE
-        row = (y - BOARD_TOP) // CELL_SIZE
+        # 画布坐标可能是 float，先转 int 再取格子（// 对 float 返回 float）
+        col = int((x - BOARD_LEFT) // CELL_SIZE)
+        row = int((y - BOARD_TOP) // CELL_SIZE)
         if self.perspective == BLACK_SIDE:
             col = BOARD_COLS - 1 - col
             row = BOARD_ROWS - 1 - row
