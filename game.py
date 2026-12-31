@@ -1443,6 +1443,9 @@ class AnimalChessGame:
             self.toggle_pause()
             return
 
+        if self.ui.handle_panel_tab_click(pos):
+            return  # 切换 按键/玩法 页签
+
         if self.is_paused or self.game_over:
             return
 

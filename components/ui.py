@@ -42,6 +42,8 @@ TEXTS = {
         "level_easy": "初级",
         "level_medium": "中级",
         "level_hard": "高级",
+        "tab_keys": "按键",
+        "tab_rules": "玩法",
     },
     "en": {
         "title": "Animal Chess",
@@ -69,7 +71,33 @@ TEXTS = {
         "level_easy": "Easy",
         "level_medium": "Medium",
         "level_hard": "Hard",
+        "tab_keys": "Keys",
+        "tab_rules": "Rules",
     },
+}
+
+# 玩法说明（按语言；英文会自动按宽度换行）
+RULES_LINES = {
+    "zh": [
+        "目标: 走入对方兽穴, 或吃光对方所有的兽",
+        "大小: 象>狮>虎>豹>狼>狗>猫>鼠, 同级可互吃",
+        "鼠吃象, 但象不能吃鼠",
+        "水中的鼠不能吃岸上的象",
+        "只有鼠能进入小河游水",
+        "狮/虎可跳过小河, 河中有鼠时不能跳",
+        "走入对方陷阱的兽, 可被对方任意兽吃",
+        "自己的兽不能走进自己的兽穴",
+    ],
+    "en": [
+        "Goal: enter the enemy den, or capture all enemy beasts",
+        "Ranks: Elephant > Lion > Tiger > Leopard > Wolf > Dog > Cat > Rat; equals may capture",
+        "Rat captures elephant; elephant cannot take rat",
+        "A rat in water cannot take the elephant on land",
+        "Only the rat may swim in the river",
+        "Lion/tiger may jump the river; blocked by any rat in it",
+        "A beast in an enemy trap can be eaten by any enemy",
+        "Your beasts cannot enter your own den",
+    ],
 }
 
 
@@ -167,10 +195,16 @@ class UI:
         self.status_font = get_font(24, bold=True)
         self.bottom_font = get_font(22, bold=True)
         self.instruct_font = get_font(20)
+        self.rules_font = get_font(16)
 
         self.notes_pos = (self.play_width // 2, self.height // 2 - block_size * 2)
         self.header_pos = (self.play_width + block_size // 2, int(block_size * 0.8))
         self.instruct_pos = (self.play_width + block_size // 2, int(block_size * 2.1))
+        # 面板页签：按键说明 / 玩法说明（点击切换）
+        self.panel_tab = "rules"
+        tab_y = self.instruct_pos[1] - 30
+        self.tab_keys_rect = pygame.Rect(self.instruct_pos[0], tab_y, 72, 24)
+        self.tab_rules_rect = pygame.Rect(self.instruct_pos[0] + 80, tab_y, 72, 24)
         # 操作说明行距收紧，面板整体上移，把空间留给棋谱
         self.instruct_row_h = 36
         self.instruct_size = (self.sidebar_width - block_size,
@@ -363,7 +397,14 @@ class UI:
         screen.blit(header, self.header_pos)
 
     def draw_instructions(self, screen, color):
-        """绘制操作说明（只显示当前语言的一列说明，按键列右对齐）"""
+        """绘制面板页签（按键/玩法）及对应内容"""
+        self._draw_panel_tabs(screen)
+
+        if self.panel_tab == "rules":
+            self._draw_rules(screen, color)
+            return
+
+        # 按键说明：只显示当前语言的一列说明，按键列右对齐
         x, y = self.instruct_pos
         text_idx = 1 if self.lang == "zh" else 2
         key_idx = 0 if self.lang == "zh" else 1
@@ -377,6 +418,85 @@ class UI:
             key_img = self.instruct_font.render(key, True, color)
             screen.blit(desc_img, (x, row_y))
             screen.blit(key_img, (x + 220, row_y))
+
+    def _draw_panel_tabs(self, screen):
+        """页签头：当前页签亮金色高亮"""
+        for rect, tab, key in ((self.tab_keys_rect, "keys", "tab_keys"),
+                               (self.tab_rules_rect, "rules", "tab_rules")):
+            active = self.panel_tab == tab
+            bg = (52, 44, 30) if active else (34, 34, 34)
+            fg = HIGHLIGHT_COLOR if active else GRAY
+            pygame.draw.rect(screen, bg, rect, border_radius=5)
+            pygame.draw.rect(screen, fg, rect, width=1, border_radius=5)
+            img = self.subtitle_font.render(self.tr(key), True, fg)
+            screen.blit(img, img.get_rect(center=rect.center))
+
+    def handle_panel_tab_click(self, pos):
+        """点击页签切换；返回是否命中"""
+        if self.tab_keys_rect.collidepoint(pos):
+            self.panel_tab = "keys"
+            return True
+        if self.tab_rules_rect.collidepoint(pos):
+            self.panel_tab = "rules"
+            return True
+        return False
+
+    def _draw_rules(self, screen, color):
+        """玩法说明：逐行绘制，英文按宽度自动换行；裁剪到按钮行之前"""
+        x, y = self.instruct_pos
+        max_w = self.sidebar_width - self.block_size - 8
+        row_h = self.instruct_row_h - 6
+        # 裁剪区域：页签下方到按钮行上方
+        clip = pygame.Rect(self.play_width + 2, y - 2,
+                           self.sidebar_width - 4,
+                           self.lang_btn_rect.y - y - 6)
+        prev_clip = screen.get_clip()
+        screen.set_clip(clip)
+        row_h = self.rules_font.get_height() + 1
+        cy = y
+        for line in RULES_LINES[self.lang]:
+            for seg in self._wrap_text(line, max_w):
+                img = self.rules_font.render(seg, True, color)
+                screen.blit(img, (x, cy))
+                cy += row_h
+            cy += 4  # 条目间距
+        screen.set_clip(prev_clip)
+
+    def _wrap_text(self, text, max_w):
+        """按渲染宽度折行；中文按字符切，英文按单词切"""
+        font = self.rules_font
+        if font.size(text)[0] <= max_w:
+            return [text]
+        lines, cur = [], ""
+        if self.lang == "zh":
+            for ch in text:
+                if font.size(cur + ch)[0] > max_w:
+                    lines.append(cur)
+                    cur = ch
+                else:
+                    cur += ch
+        else:
+            words = []
+            for word in text.split(" "):
+                # 单个词超宽（如 Elephant>Lion>...）时按字符拆
+                while font.size(word)[0] > max_w:
+                    cut = len(word)
+                    while cut > 1 and font.size(word[:cut])[0] > max_w:
+                        cut -= 1
+                    words.append(word[:cut])
+                    word = word[cut:]
+                words.append(word)
+            for word in words:
+                trial = (cur + " " + word).strip()
+                if font.size(trial)[0] > max_w:
+                    if cur:
+                        lines.append(cur)
+                    cur = word
+                else:
+                    cur = trial
+        if cur:
+            lines.append(cur)
+        return lines
 
     def draw_score(self, screen, red_score, black_score):
         """在棋盘下方绘制双方吃子得分"""
