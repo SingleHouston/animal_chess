@@ -194,6 +194,10 @@ class Board:
     def _shuttle_forbidden(self, color):
         """反复棋禁令：某方最近三步形成 A->B->A->B 往返时，下一步禁止再走 B->A。
 
+        两条豁免：
+        - 仅约束主动方：位于 B 的棋子正被对方攻击（被追击逃窜）时不适用
+        - 死局豁免：禁掉后没有任何其它合法走法时不适用，避免卡死
+
         返回被禁止的 (from_pos, to_pos) 走法集合。
         """
         own = [r for r in self.history if r.piece.color == color]
@@ -201,10 +205,26 @@ class Board:
             return set()
         m1, m2, m3 = own[-3], own[-2], own[-1]
         # m1: A->B，m2: B->A，m3: A->B（第三步行成完整反复）
-        if (m2.from_pos == m1.to_pos and m2.to_pos == m1.from_pos
+        if not (m2.from_pos == m1.to_pos and m2.to_pos == m1.from_pos
                 and m3.from_pos == m2.to_pos and m3.to_pos == m2.from_pos):
-            return {(m3.to_pos, m3.from_pos)}  # 禁止下一步 B->A
-        return set()
+            return set()
+        # 被动方豁免：棋子正被追击，只是逃命
+        if self.is_square_attacked(m3.to_pos[0], m3.to_pos[1],
+                                   self.opponent(color)):
+            return set()
+        forbidden = {(m3.to_pos, m3.from_pos)}  # 禁止下一步 B->A
+        # 死局豁免：该棋子被形势所逼无其它走法时，不冻结它
+        piece = self.grid[m3.to_pos[1]][m3.to_pos[0]]
+        if piece is not None and not self._piece_has_alternative(piece, forbidden):
+            return set()
+        return forbidden
+
+    def _piece_has_alternative(self, piece, forbidden):
+        """该棋子除被禁走法外是否还有其它走法（不含反复棋过滤，避免递归）"""
+        for to in self.get_pseudo_legal_moves(piece):
+            if (piece.pos, to) not in forbidden:
+                return True
+        return False
 
     def is_legal_move(self, piece, to_col, to_row):
         if self.get_piece(piece.col, piece.row) is not piece:

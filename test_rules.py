@@ -144,6 +144,42 @@ b4.make_move(b4.grid[2][0], 0, 1)            # 黑猫 (0,2)->(0,1)
 b4.make_move(b4.grid[2][3], 3, 1)            # 红狗 (3,2)->(3,1)（非往返）
 b4.make_move(b4.grid[1][0], 0, 2)            # 黑猫 (0,1)->(0,2)
 assert b4._shuttle_forbidden(RED_SIDE) == set()
+# 被动方豁免：棋子正被追击（逃窜）不适用禁令
+b5 = empty_board()
+b5.grid[4][3] = Piece(DOG, RED_SIDE, 3, 4)
+b5.grid[2][3] = Piece(TIGER, BLACK_SIDE, 3, 2)   # 黑虎攻击 (3,3)
+b5.grid[0][0] = Piece(CAT, BLACK_SIDE, 0, 0)
+b5.make_move(b5.grid[4][3], 3, 3)                # 红狗 A->B（进入被攻击格）
+b5.make_move(b5.grid[0][0], 0, 1)                # 黑猫
+b5.make_move(b5.grid[3][3], 3, 4)                # 红狗 B->A
+b5.make_move(b5.grid[1][0], 1, 1)                # 黑猫（非往返）
+b5.make_move(b5.grid[4][3], 3, 3)                # 红狗 A->B（形成反复）
+b5.make_move(b5.grid[1][1], 0, 1)                # 黑猫
+# 狗在 (3,3) 正被虎追击 -> 被动方 -> 禁令不适用
+assert b5._shuttle_forbidden(RED_SIDE) == set(), "被追击的被动方不应被禁"
+moves = b5.get_legal_moves(b5.grid[3][3])
+assert (3, 4) in moves, "被动方逃子应允许 B->A"
+print("passive exemption OK")
+
+# 死局豁免：被形势所逼无其它棋可走时不适用禁令
+b6 = empty_board()
+b6.grid[3][3] = Piece(DOG, RED_SIDE, 3, 3)
+b6.grid[2][3] = Piece(WOLF, RED_SIDE, 3, 2)      # 堵 (3,2)
+b6.grid[5][3] = Piece(WOLF, RED_SIDE, 3, 5)      # 堵 (3,5)
+b6.grid[2][2] = Piece(WOLF, RED_SIDE, 2, 3)      # 堵 (2,3)
+b6.grid[5][0] = Piece(CAT, BLACK_SIDE, 0, 5)
+b6.make_move(b6.grid[3][3], 3, 4)                # 红狗 A->B
+b6.make_move(b6.grid[5][0], 0, 4)                # 黑猫
+b6.make_move(b6.grid[4][3], 3, 3)                # 红狗 B->A
+b6.make_move(b6.grid[4][0], 0, 3)                # 黑猫
+b6.make_move(b6.grid[3][3], 3, 4)                # 红狗 A->B（形成反复）
+b6.make_move(b6.grid[3][0], 0, 2)                # 黑猫
+# 狗只剩 (3,4)->(3,3) 可走 -> 死局 -> 禁令不适用
+assert b6._shuttle_forbidden(RED_SIDE) == set(), "死局不应被禁"
+moves = b6.get_legal_moves(b6.grid[4][3])
+assert (3, 3) in moves, "死局时应允许唯一的 B->A"
+print("deadlock exemption OK")
+
 print("shuttle rule OK")
 
 # ---------- 悔棋次数上限 ----------
