@@ -1147,11 +1147,21 @@ class AnimalChessGame:
         if self.dual_mode and not self.two_window and len(layout) > 1:
             win_w = layout[0][2] + layout[1][2]
             win_h = max(layout[0][3], layout[1][3])
-        flags = 0 if FIXED_MAXIMIZED else pygame.RESIZABLE
-        self.screen = pygame.display.set_mode((win_w, win_h), flags)
-        pygame.display.set_caption(caption)
-        if FIXED_MAXIMIZED:
-            self._maximize_main_window()
+        if not self.dual_mode and GOLDEN_WINDOW:
+            # 黄金分割窗口：尺寸 = 屏幕短边/φ（保持画布宽高比），居中
+            gw, gh, gx, gy = self._golden_window_rect()
+            self.screen = pygame.display.set_mode((gw, gh), pygame.RESIZABLE)
+            pygame.display.set_caption(caption)
+            try:
+                pygame.display.set_window_position(gx, gy)
+            except Exception:
+                pass  # WSLg/Wayland 下定位无效，合成器默认居中
+        else:
+            flags = 0 if FIXED_MAXIMIZED else pygame.RESIZABLE
+            self.screen = pygame.display.set_mode((win_w, win_h), flags)
+            pygame.display.set_caption(caption)
+            if FIXED_MAXIMIZED:
+                self._maximize_main_window()
         self.dual_canvas = None
         if self.dual_mode:
             self.dual_canvas = pygame.Surface((DUAL_TOTAL_W, CANVAS_HEIGHT)).convert()
@@ -1159,6 +1169,25 @@ class AnimalChessGame:
         self._scale_dirty = True
         self._update_viewports()
         self._last_win_size = self.screen.get_size()
+
+    def _golden_window_rect(self):
+        """返回 (w, h, x, y)：窗口尺寸为屏幕的黄金分割比例（1/φ ≈ 61.8%），
+        保持画布宽高比，在屏幕上居中"""
+        phi = 1.618033988749895
+        try:
+            sizes = pygame.display.get_desktop_sizes()
+        except Exception:
+            sizes = []
+        dw, dh = sizes[0] if sizes else (1920, 1080)
+        h = int(dh / phi)
+        w = int(h * CANVAS_WIDTH / CANVAS_HEIGHT)
+        max_w = int(dw / phi)
+        if w > max_w:
+            w = max_w
+            h = int(w * CANVAS_HEIGHT / CANVAS_WIDTH)
+        x = (dw - w) // 2
+        y = (dh - h) // 2
+        return w, h, x, y
 
     def _maximize_main_window(self):
         """把 pygame 主窗口最大化（不可缩放）；失败时静默退回普通窗口"""
