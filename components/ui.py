@@ -78,6 +78,9 @@ TEXTS = {
     },
 }
 
+# 悔棋规则（仅人人对弈展示）
+_UNDO_RULE_LINES = frozenset({"每局最多悔棋 2 次", "At most 2 undos per game"})
+
 # 玩法与获胜规则（面板左列窄宽显示；英文按宽度自动换行）
 RULES_LINES = {
     "zh": [
@@ -214,6 +217,7 @@ class UI:
         self.rules_font = get_font(16)
 
         self.compact_layout = False      # 双棋盘左视图（无面板）时为 True
+        self.undo_visible = True         # 悔棋相关显示（规则/计数/U键）仅人人对弈展示
         self.cell_size = CELL_SIZE
         self.piece_radius = PIECE_RADIUS
         self.board_area_x = self.left_panel_w
@@ -437,12 +441,16 @@ class UI:
         y = self.instruct_pos[1]
         text_idx = 1 if self.lang == "zh" else 2
         key_idx = 0 if self.lang == "zh" else 1
-        for i, entry in enumerate(INSTRUCTIONS):
+        row_i = 0
+        for entry in INSTRUCTIONS:
             key = entry[0]
             if isinstance(key, (tuple, list)):  # 鼠标动作的"按键"也是双语的
                 key = key[key_idx]
+            if key == "U" and not self.undo_visible:
+                continue  # 人机对弈不显示悔棋按键
             desc = entry[text_idx]
-            row_y = y + i * self.instruct_row_h
+            row_y = y + row_i * self.instruct_row_h
+            row_i += 1
             desc_img = self.instruct_font.render(desc, True, color)
             key_img = self.instruct_font.render(key, True, color)
             screen.blit(desc_img, (x, row_y))
@@ -461,6 +469,8 @@ class UI:
         row_h = self.rules_font.get_height() + 3
         cy = self.instruct_pos[1]  # 与右侧按键说明同一起始高度，视觉对称
         for line in RULES_LINES[self.lang]:
+            if not self.undo_visible and line in _UNDO_RULE_LINES:
+                continue  # 悔棋规则仅人人对弈展示
             for seg in self._wrap_text(line, max_w):
                 img = self.rules_font.render(seg, True, SCORE_COLOR)
                 screen.blit(img, (x, cy))

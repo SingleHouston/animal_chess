@@ -1021,6 +1021,7 @@ class AnimalChessGame:
 
         # 机器人对弈：robot_side=None 关闭；'red'/'black' 表示 AI 执哪方
         self.robot_side = ROBOT_SIDE
+        self._undo_visible = self.robot_side is None
         self.robot_level = ROBOT_DIFFICULTY
         self._robot_home_side = ROBOT_SIDE if ROBOT_SIDE in (RED_SIDE, BLACK_SIDE) else BLACK_SIDE
         self.ai = ChessAI(level=self.robot_level)
@@ -1658,6 +1659,7 @@ class AnimalChessGame:
             self.robot_side = self._robot_home_side
             if self.current_turn == self.robot_side and not self.is_paused and not self.game_over:
                 self._schedule_robot()
+        self._undo_visible = self.robot_side is None
         self._sync_display_for_robot()
         self._state_dirty = True
 
@@ -1798,7 +1800,9 @@ class AnimalChessGame:
             self._book_trace = []
 
     def undo_move(self):
-        """悔棋；人机模式下一次撤销双方各一步，回到人类回合。每局限 UNDO_LIMIT 次"""
+        """悔棋（仅人人对弈生效）；一次撤销双方各一步回到人类回合。每局限 UNDO_LIMIT 次"""
+        if self.robot_side is not None:
+            return  # 人机对弈不允许悔棋
         if not self.board.history:
             return
         if self.undo_used >= UNDO_LIMIT:
@@ -1862,6 +1866,7 @@ class AnimalChessGame:
         省略对局面板/操作说明/按钮/棋谱（只保留一份在右视图）
         """
         self._sync_rules_layout(compact)
+        self.ui.undo_visible = self._undo_visible
         self.ui.set_perspective(perspective)
         surface.fill(EMPTY_FILLED_COLOR)
 
@@ -1880,10 +1885,12 @@ class AnimalChessGame:
                        radius=self.ui.piece_radius)
 
         self.ui.draw_legal_moves(surface, self.board, self.legal_moves)
+        undo_info = ((UNDO_LIMIT - self.undo_used, UNDO_LIMIT)
+                     if self.robot_side is None else None)
         self.ui.draw_turn_indicator(
             surface, self.current_turn,
             self.board.is_den_threatened(self.current_turn) and not self.game_over,
-            undo_info=(UNDO_LIMIT - self.undo_used, UNDO_LIMIT),
+            undo_info=undo_info,
         )
         self._draw_robot_status(surface)
 
