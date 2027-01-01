@@ -93,7 +93,7 @@ RULES_LINES = {
         "走入对方陷阱的兽",
         "可被对方任意兽吃",
         "不能进自己的兽穴",
-        "禁止反复棋: A->B->A 之后, 下一步不能再走 A->B",
+        "禁止反复棋: A->B->A->B 之后, 下一步不能再走 B->A",
         "每局最多悔棋 2 次",
     ],
     "en": [
@@ -106,7 +106,7 @@ RULES_LINES = {
         "Lion/tiger jump river (no rat in it)",
         "Enemy trap: eaten by any beast",
         "Own den off-limits",
-        "No immediate reversal: after A->B->A, A->B is banned next",
+        "No repeated shuttle: after A->B->A->B, B->A is banned next",
         "At most 2 undos per game",
     ],
 }

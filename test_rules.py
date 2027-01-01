@@ -113,28 +113,36 @@ m2 = ai.choose_move(b3, RED_SIDE)
 print("AI reply:", m2)
 print("ALL RULES PASS")
 
-# ---------- 反复棋禁令 ----------
+# ---------- 反复棋禁令（A->B->A->B 之后才禁 B->A） ----------
 b4 = empty_board()
 b4.grid[4][3] = Piece(DOG, RED_SIDE, 3, 4)
 b4.grid[5][0] = Piece(CAT, BLACK_SIDE, 0, 5)
-# 红 A->B，黑走一步，红 B->A，黑再走一步 -> 红下一步禁止 A->B
-b4.make_move(b4.grid[4][3], 3, 3)            # 红狗 (3,4)->(3,3)
-b4.make_move(b4.grid[5][0], 0, 4)            # 黑猫 (0,5)->(0,4)
-b4.make_move(b4.grid[3][3], 3, 4)            # 红狗 (3,3)->(3,4) 回到原点 = 反复
-b4.make_move(b4.grid[4][0], 0, 3)            # 黑猫 (0,4)->(0,3)（非往返）
+
+b4.make_move(b4.grid[4][3], 3, 3)            # 1 红狗 A->B
+b4.make_move(b4.grid[5][0], 0, 4)            # 黑猫
+b4.make_move(b4.grid[3][3], 3, 4)            # 2 红狗 B->A（允许）
+b4.make_move(b4.grid[4][0], 0, 3)            # 黑猫
+# 只有两步往返时，A->B 必须仍然允许
 moves = b4.get_legal_moves(b4.grid[4][3])
-assert (3, 3) not in moves, "反复棋后应禁止再 A->B"
-assert (3, 5) in moves, "其它方向应允许（(3,5) 是陆地）"
-assert not b4.is_legal_move(b4.grid[4][3], 3, 3), "is_legal_move 也应拦截"
+assert (3, 3) in moves, "两步往返后 A->B 应仍然允许"
+assert b4._shuttle_forbidden(RED_SIDE) == set()
+
+b4.make_move(b4.grid[4][3], 3, 3)            # 3 红狗 A->B（第三步，形成 A->B->A->B）
+b4.make_move(b4.grid[3][0], 0, 2)            # 黑猫
+# 现在禁止 B->A
+moves = b4.get_legal_moves(b4.grid[3][3])
+assert (3, 4) not in moves, "A->B->A->B 之后应禁止 B->A"
+assert (3, 2) in moves, "其它方向应允许"
+assert not b4.is_legal_move(b4.grid[3][3], 3, 4), "is_legal_move 也应拦截"
 # 黑方不受影响
-moves_b = b4.get_legal_moves(b4.grid[3][0])
-assert (0, 4) in moves_b, "黑方走子不受红方反复棋影响"
-# 红方改走别的棋后，最近两步不再构成往返，禁令解除
-b4.make_move(b4.grid[4][3], 3, 5)   # 红狗 (3,4)->(3,5)
-b4.make_move(b4.grid[3][0], 0, 4)   # 黑猫 (0,3)->(0,4)
-b4.make_move(b4.grid[5][3], 3, 6)   # 红狗 (3,5)->(3,6)（非往返）
-b4.make_move(b4.grid[4][0], 0, 5)   # 黑猫 (0,4)->(0,5)
-# 此时红最近两步 (3,4)->(3,5),(3,5)->(3,6) 非往返，禁令应无
+moves_b = b4.get_legal_moves(b4.grid[2][0])
+assert (0, 3) in moves_b, "黑方走子不受红方反复棋影响"
+
+# 红方改走别的棋后，最近三步不再构成往返，禁令解除
+b4.make_move(b4.grid[3][3], 3, 2)            # 红狗 (3,3)->(3,2)
+b4.make_move(b4.grid[2][0], 0, 1)            # 黑猫 (0,2)->(0,1)
+b4.make_move(b4.grid[2][3], 3, 1)            # 红狗 (3,2)->(3,1)（非往返）
+b4.make_move(b4.grid[1][0], 0, 2)            # 黑猫 (0,1)->(0,2)
 assert b4._shuttle_forbidden(RED_SIDE) == set()
 print("shuttle rule OK")
 
@@ -200,22 +208,28 @@ def flip2(pos):
     r = (pos[1] - 110) // 62
     return (BL2 + (6 - c) * 62, 110 + (8 - r) * 62 + 31)
 
-# 红豹 (4,6)->(4,7)
+# 红豹 (4,6)->(4,7)  [A->B]
 g2.handle_mouse_click(cell2(4, 6), _RS)
 g2.handle_mouse_click(cell2(4, 7), _RS)
 # 黑鼠 (0,2)->(0,3)
 g2.handle_mouse_click(flip2(cell2(0, 2)), _BS)
 g2.handle_mouse_click(flip2(cell2(0, 3)), _BS)
-# 红豹 (4,7)->(4,6) 形成反复
+# 红豹 (4,7)->(4,6)  [B->A]（两步往返，允许）
 g2.handle_mouse_click(cell2(4, 7), _RS)
 g2.handle_mouse_click(cell2(4, 6), _RS)
-# 黑再走一步
+# 黑鼠 (0,3)->(0,2)
 g2.handle_mouse_click(flip2(cell2(0, 3)), _BS)
 g2.handle_mouse_click(flip2(cell2(0, 2)), _BS)
-# 红选中豹并试图再走 (4,6)->(4,7) = 被禁反复棋 -> 应响警告且不走子
+# 红豹 (4,6)->(4,7)  [A->B]（第三步，形成 A->B->A->B）
 g2.handle_mouse_click(cell2(4, 6), _RS)
-h_before = len(g2.board.history)
 g2.handle_mouse_click(cell2(4, 7), _RS)
+# 黑鼠 (0,2)->(0,3)
+g2.handle_mouse_click(flip2(cell2(0, 2)), _BS)
+g2.handle_mouse_click(flip2(cell2(0, 3)), _BS)
+# 红选中豹并试图 (4,7)->(4,6) = 被禁的 B->A -> 应响警告且不走子
+g2.handle_mouse_click(cell2(4, 7), _RS)
+h_before = len(g2.board.history)
+g2.handle_mouse_click(cell2(4, 6), _RS)
 assert stub.warnings == 1, f"反复棋应响 1 次警告, 实际 {stub.warnings}"
 assert len(g2.board.history) == h_before, "被禁的反复棋不应走子"
 assert g2.selected_piece is not None, "警告后应保持选中"

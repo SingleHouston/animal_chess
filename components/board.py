@@ -192,17 +192,18 @@ class Board:
         return moves
 
     def _shuttle_forbidden(self, color):
-        """反复棋禁令：某方最近两步形成 A->B->A 往返时，下一步禁止再走 A->B。
+        """反复棋禁令：某方最近三步形成 A->B->A->B 往返时，下一步禁止再走 B->A。
 
         返回被禁止的 (from_pos, to_pos) 走法集合。
         """
         own = [r for r in self.history if r.piece.color == color]
-        if len(own) < 2:
+        if len(own) < 3:
             return set()
-        m1, m2 = own[-2], own[-1]
-        # m1: A->B，m2: B->A（第二步回到原点）
-        if m2.from_pos == m1.to_pos and m2.to_pos == m1.from_pos:
-            return {(m1.from_pos, m1.to_pos)}
+        m1, m2, m3 = own[-3], own[-2], own[-1]
+        # m1: A->B，m2: B->A，m3: A->B（第三步行成完整反复）
+        if (m2.from_pos == m1.to_pos and m2.to_pos == m1.from_pos
+                and m3.from_pos == m2.to_pos and m3.to_pos == m2.from_pos):
+            return {(m3.to_pos, m3.from_pos)}  # 禁止下一步 B->A
         return set()
 
     def is_legal_move(self, piece, to_col, to_row):
