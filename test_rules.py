@@ -112,3 +112,61 @@ b3.make_move(p, *m[1])
 m2 = ai.choose_move(b3, RED_SIDE)
 print("AI reply:", m2)
 print("ALL RULES PASS")
+
+# ---------- 反复棋禁令 ----------
+b4 = empty_board()
+b4.grid[4][3] = Piece(DOG, RED_SIDE, 3, 4)
+b4.grid[5][0] = Piece(CAT, BLACK_SIDE, 0, 5)
+# 红 A->B，黑走一步，红 B->A，黑再走一步 -> 红下一步禁止 A->B
+b4.make_move(b4.grid[4][3], 3, 3)            # 红狗 (3,4)->(3,3)
+b4.make_move(b4.grid[5][0], 0, 4)            # 黑猫 (0,5)->(0,4)
+b4.make_move(b4.grid[3][3], 3, 4)            # 红狗 (3,3)->(3,4) 回到原点 = 反复
+b4.make_move(b4.grid[4][0], 0, 3)            # 黑猫 (0,4)->(0,3)（非往返）
+moves = b4.get_legal_moves(b4.grid[4][3])
+assert (3, 3) not in moves, "反复棋后应禁止再 A->B"
+assert (3, 5) in moves, "其它方向应允许（(3,5) 是陆地）"
+assert not b4.is_legal_move(b4.grid[4][3], 3, 3), "is_legal_move 也应拦截"
+# 黑方不受影响
+moves_b = b4.get_legal_moves(b4.grid[3][0])
+assert (0, 4) in moves_b, "黑方走子不受红方反复棋影响"
+# 红方改走别的棋后，最近两步不再构成往返，禁令解除
+b4.make_move(b4.grid[4][3], 3, 5)   # 红狗 (3,4)->(3,5)
+b4.make_move(b4.grid[3][0], 0, 4)   # 黑猫 (0,3)->(0,4)
+b4.make_move(b4.grid[5][3], 3, 6)   # 红狗 (3,5)->(3,6)（非往返）
+b4.make_move(b4.grid[4][0], 0, 5)   # 黑猫 (0,4)->(0,5)
+# 此时红最近两步 (3,4)->(3,5),(3,5)->(3,6) 非往返，禁令应无
+assert b4._shuttle_forbidden(RED_SIDE) == set()
+print("shuttle rule OK")
+
+# ---------- 悔棋次数上限 ----------
+import pygame
+pygame.init()
+from game import AnimalChessGame
+from settings import RED_SIDE as RS, BLACK_SIDE as BS, UNDO_LIMIT
+
+g = AnimalChessGame()
+g.is_paused = False
+g.text = "GAME IS RUNNING"
+g.robot_side = None  # 双人模式，一次一步撤销
+
+
+# 黑方视角画布坐标是红方镜像（行列翻转）
+def mv(c1, c2):
+    persp = RS if g.current_turn == RS else BS
+    if persp == BS:
+        BL2 = 383 + 31
+        c1 = (BL2 + (6 - (c1[0] - BL2) // 62) * 62, 110 + (8 - (c1[1] - 110) // 62) * 62 + 31)
+        c2 = (BL2 + (6 - (c2[0] - BL2) // 62) * 62, 110 + (8 - (c2[1] - 110) // 62) * 62 + 31)
+    g.handle_mouse_click(c1, persp)
+    g.handle_mouse_click(c2, RS if g.current_turn == RS else BS)
+mv((383+31+4*62, 110+6*62+31), (383+31+4*62, 110+7*62+31))  # 红豹 (4,6)->(4,7)
+mv((383+31+0*62, 110+2*62+31), (383+31+0*62, 110+3*62+31))  # 黑鼠 (0,2)->(0,3)
+mv((383+31+4*62, 110+7*62+31), (383+31+4*62, 110+6*62+31))  # 红豹 (4,7)->(4,6)
+assert len(g.board.history) == 3
+g.undo_move(); assert len(g.board.history) == 2 and g.undo_used == 1
+g.undo_move(); assert len(g.board.history) == 1 and g.undo_used == 2
+g.undo_move(); assert len(g.board.history) == 1 and g.undo_used == 2, "第 3 次悔棋应被拒绝"
+print(f"undo limit OK (limit={UNDO_LIMIT})")
+g._teardown_windows(); pygame.quit()
+
+print("ALL EXTENDED TESTS PASS")

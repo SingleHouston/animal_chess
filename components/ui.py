@@ -43,6 +43,7 @@ TEXTS = {
         "level_medium": "中级",
         "level_hard": "高级",
         "col_rules": "玩法说明",
+        "undo_left": "允许悔棋次数",
         "col_keys": "按键",
     },
     "en": {
@@ -72,6 +73,7 @@ TEXTS = {
         "level_medium": "Medium",
         "level_hard": "Hard",
         "col_rules": "Game Rules",
+        "undo_left": "Undos left",
         "col_keys": "Keys",
     },
 }
@@ -91,6 +93,8 @@ RULES_LINES = {
         "走入对方陷阱的兽",
         "可被对方任意兽吃",
         "不能进自己的兽穴",
+        "禁止反复棋: A->B->A 之后, 下一步不能再走 A->B",
+        "每局最多悔棋 2 次",
     ],
     "en": [
         "Win: enter enemy den or capture all enemies",
@@ -102,6 +106,8 @@ RULES_LINES = {
         "Lion/tiger jump river (no rat in it)",
         "Enemy trap: eaten by any beast",
         "Own den off-limits",
+        "No immediate reversal: after A->B->A, A->B is banned next",
+        "At most 2 undos per game",
     ],
 }
 
@@ -401,9 +407,12 @@ class UI:
             else:
                 pygame.draw.circle(screen, CAPTURE_RING_COLOR, (cx, cy), self.piece_radius + 3, 3)
 
-    def draw_turn_indicator(self, screen, current_turn, in_check):
+    def draw_turn_indicator(self, screen, current_turn, in_check, undo_info=None):
         board_bottom = BOARD_TOP + BOARD_ROWS * self.cell_size + FRAME_PADDING
         turn_label = self.tr("red_turn") if current_turn == RED_SIDE else self.tr("black_turn")
+        if undo_info is not None:
+            remaining, limit = undo_info
+            turn_label += f" （{self.tr('undo_left')}：{remaining}/{limit}）"
         turn_color = RED if current_turn == RED_SIDE else WHITE
         text = self.bottom_font.render(turn_label, True, turn_color)
         screen.blit(text, text.get_rect(center=(self.board_cx, board_bottom + 20)))

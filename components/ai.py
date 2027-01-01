@@ -200,7 +200,8 @@ class ChessAI:
         enemy_den = DENS[Board_opponent(color)]
         moves = []
         for piece in board.all_pieces(color):
-            for to in board.get_pseudo_legal_moves(piece):
+            # get_legal_moves 含反复棋禁令过滤（搜索深层不追踪历史，按根节点处理）
+            for to in board.get_legal_moves(piece):
                 moves.append((piece, to))
         moves.sort(key=lambda m: self._move_order_score(board, m, enemy_den),
                    reverse=True)

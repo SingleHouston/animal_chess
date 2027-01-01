@@ -1013,6 +1013,7 @@ class AnimalChessGame:
         self.legal_moves = []
         self.text = "GAME BEGIN"
         self.is_paused = True
+        self.undo_used = 0        # 本局已用悔棋次数（上限 UNDO_LIMIT）
         self.game_over = False
         self.winner = None
         self.end_reason = ""
@@ -1265,6 +1266,7 @@ class AnimalChessGame:
         self.legal_moves = []
         self.text = "GAME BEGIN"
         self.is_paused = True
+        self.undo_used = 0        # 本局已用悔棋次数（上限 UNDO_LIMIT）
         self.game_over = False
         self.winner = None
         self.end_reason = ""
@@ -1747,8 +1749,8 @@ class AnimalChessGame:
             self._book_trace = []
 
     def undo_move(self):
-        """悔棋；人机模式下一次撤销双方各一步，回到人类回合"""
-        if not self.board.history:
+        """悔棋；人机模式下一次撤销双方各一步，回到人类回合。每局限 UNDO_LIMIT 次"""
+        if not self.board.history or self.undo_used >= UNDO_LIMIT:
             return
 
         self._robot_pending = False
@@ -1776,6 +1778,8 @@ class AnimalChessGame:
             self.is_paused = False
             self.text = 'GAME IS RUNNING'
 
+        self.undo_used += 1
+        self._state_dirty = True
         self.audio.play_pause()
 
     def _robot_panel_line(self):
@@ -1826,7 +1830,8 @@ class AnimalChessGame:
         self.ui.draw_legal_moves(surface, self.board, self.legal_moves)
         self.ui.draw_turn_indicator(
             surface, self.current_turn,
-            self.board.is_den_threatened(self.current_turn) and not self.game_over
+            self.board.is_den_threatened(self.current_turn) and not self.game_over,
+            undo_info=(UNDO_LIMIT - self.undo_used, UNDO_LIMIT),
         )
         self._draw_robot_status(surface)
 
