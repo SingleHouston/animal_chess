@@ -1158,6 +1158,7 @@ class AnimalChessGame:
         self._state_dirty = True
         self._scale_dirty = True
         self._update_viewports()
+        self._last_win_size = self.screen.get_size()
 
     def _maximize_main_window(self):
         """把 pygame 主窗口最大化（不可缩放）；失败时静默退回普通窗口"""
@@ -1942,6 +1943,21 @@ class AnimalChessGame:
         self.screen.blit(self.scaled_canvas, self.viewport.topleft)
         pygame.display.update()
 
+    def _poll_window_size(self):
+        """轮询窗口实际尺寸：WSLg/Wayland 下合成器可能异步调整窗口，
+        最大化生效时机晚于首帧渲染，靠事件不可靠，这里每帧对齐视口。"""
+        if self.dual_view is not None:
+            return  # 双窗口各自在 present 里同步尺寸
+        try:
+            size = pygame.display.get_surface().get_size()
+        except Exception:
+            return
+        if size != getattr(self, "_last_win_size", None):
+            self._last_win_size = size
+            self.screen = pygame.display.get_surface()
+            self._update_viewports()
+            self._scale_dirty = True
+
     def run(self):
         """运行游戏主循环；只在状态/尺寸变化时重绘，空闲帧只泵事件"""
         self.new_game()
@@ -1949,6 +1965,7 @@ class AnimalChessGame:
         while self.running:
             self.handle_events()
             self._run_robot()
+            self._poll_window_size()
             if self._state_dirty or self._scale_dirty or self._repaint_boost > 0:
                 self.update_display()
                 self._state_dirty = False
