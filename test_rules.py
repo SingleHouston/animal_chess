@@ -170,3 +170,66 @@ print(f"undo limit OK (limit={UNDO_LIMIT})")
 g._teardown_windows(); pygame.quit()
 
 print("ALL EXTENDED TESTS PASS")
+
+# ---------- 极限动作警告音 ----------
+class _AudioStub:
+    def __init__(self):
+        self.warnings = 0
+    def play_warning(self):
+        self.warnings += 1
+    def __getattr__(self, name):
+        return lambda *a, **k: None
+
+import pygame as _pg
+_pg.init()
+from game import AnimalChessGame as _Game
+from settings import RED_SIDE as _RS, BLACK_SIDE as _BS, UNDO_LIMIT as _LIM
+
+# 1) 反复棋点击 -> 警告音
+g2 = _Game()
+g2.is_paused = False
+g2.text = "GAME IS RUNNING"
+g2.robot_side = None
+stub = _AudioStub()
+g2.audio = stub
+BL2 = 383 + 31
+def cell2(c, r):
+    return (BL2 + c * 62, 110 + r * 62 + 31)
+def flip2(pos):
+    c = (pos[0] - BL2) // 62
+    r = (pos[1] - 110) // 62
+    return (BL2 + (6 - c) * 62, 110 + (8 - r) * 62 + 31)
+
+# 红豹 (4,6)->(4,7)
+g2.handle_mouse_click(cell2(4, 6), _RS)
+g2.handle_mouse_click(cell2(4, 7), _RS)
+# 黑鼠 (0,2)->(0,3)
+g2.handle_mouse_click(flip2(cell2(0, 2)), _BS)
+g2.handle_mouse_click(flip2(cell2(0, 3)), _BS)
+# 红豹 (4,7)->(4,6) 形成反复
+g2.handle_mouse_click(cell2(4, 7), _RS)
+g2.handle_mouse_click(cell2(4, 6), _RS)
+# 黑再走一步
+g2.handle_mouse_click(flip2(cell2(0, 3)), _BS)
+g2.handle_mouse_click(flip2(cell2(0, 2)), _BS)
+# 红选中豹并试图再走 (4,6)->(4,7) = 被禁反复棋 -> 应响警告且不走子
+g2.handle_mouse_click(cell2(4, 6), _RS)
+h_before = len(g2.board.history)
+g2.handle_mouse_click(cell2(4, 7), _RS)
+assert stub.warnings == 1, f"反复棋应响 1 次警告, 实际 {stub.warnings}"
+assert len(g2.board.history) == h_before, "被禁的反复棋不应走子"
+assert g2.selected_piece is not None, "警告后应保持选中"
+print("shuttle warning OK")
+
+# 2) 悔棋超限 -> 警告音
+h_now = len(g2.board.history)
+assert h_now >= 3
+w0 = stub.warnings
+g2.undo_move(); g2.undo_move()
+assert stub.warnings == w0, "前两次悔棋不应警告"
+g2.undo_move()
+assert stub.warnings == w0 + 1, "第三次悔棋应响警告"
+print("undo-limit warning OK")
+g2._teardown_windows(); _pg.quit()
+
+print("ALL WARNING TESTS PASS")

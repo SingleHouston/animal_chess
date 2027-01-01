@@ -1467,6 +1467,14 @@ class AnimalChessGame:
             self.execute_move(self.selected_piece, board_pos)
             return
 
+        # 目标格在物理规则内可走、但被反复棋禁令拦截 -> 警告音提示
+        if self.selected_piece is not None \
+                and board_pos in self.board.get_pseudo_legal_moves(self.selected_piece) \
+                and (self.selected_piece.pos, board_pos) in \
+                self.board._shuttle_forbidden(self.selected_piece.color):
+            self.audio.play_warning()
+            return  # 保持选中，允许改走其它方向
+
         clicked_piece = self.board.get_piece(*board_pos)
         if clicked_piece is not None and clicked_piece.color == self.current_turn:
             self.selected_piece = clicked_piece
@@ -1750,7 +1758,10 @@ class AnimalChessGame:
 
     def undo_move(self):
         """悔棋；人机模式下一次撤销双方各一步，回到人类回合。每局限 UNDO_LIMIT 次"""
-        if not self.board.history or self.undo_used >= UNDO_LIMIT:
+        if not self.board.history:
+            return
+        if self.undo_used >= UNDO_LIMIT:
+            self.audio.play_warning()  # 悔棋次数已用完
             return
 
         self._robot_pending = False
