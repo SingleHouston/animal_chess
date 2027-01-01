@@ -965,7 +965,8 @@ class AnimalChessGame:
     @print_function_name
     def __init__(self):
         enable_dpi_awareness()
-        self.dual_mode = DUAL_SCREEN
+        # 人机对弈界面用单窗口单棋盘；双人对弈才用双棋盘/双窗口
+        self.dual_mode = DUAL_SCREEN and ROBOT_SIDE is None
         self.two_window = TWO_WINDOW and self.dual_mode
         if self.dual_mode:
             os.environ.setdefault("SDL_VIDEO_WINDOW_POS", "0,0")
@@ -1627,7 +1628,17 @@ class AnimalChessGame:
             self.robot_side = self._robot_home_side
             if self.current_turn == self.robot_side and not self.is_paused and not self.game_over:
                 self._schedule_robot()
+        self._sync_display_for_robot()
         self._state_dirty = True
+
+    def _sync_display_for_robot(self):
+        """人机对弈 -> 单窗口单棋盘；双人对弈 -> 恢复双棋盘/双窗口"""
+        want_dual = DUAL_SCREEN and self.robot_side is None
+        if want_dual == self.dual_mode:
+            return
+        self.dual_mode = want_dual
+        self.two_window = want_dual and TWO_WINDOW and self._display_count >= 2
+        self.init_display()
 
     def _maybe_schedule_robot(self):
         """轮到机器人且对局进行中时，安排它思考（带一点延迟，让玩家看清自己刚走的棋）"""
