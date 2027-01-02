@@ -8,6 +8,18 @@ from pygame import mixer
 RES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "res")
 WOOD_MOVE_SAMPLES = ("wood_move.wav", "wood_move_2.wav", "wood_move_3.wav")  # 多种木质落子样本，播放时随机轮换
 
+# 动物叫声：每种棋子走子/吃子时播放对应动物的真实叫声（Pixabay 素材）
+ANIMAL_SAMPLES = {
+    "R1": "animal_rat.wav",        # 鼠
+    "R2": "animal_cat.mp3",        # 猫
+    "R3": "animal_dog.mp3",        # 狗
+    "R4": "animal_wolf.wav",       # 狼
+    "R5": "animal_leopard.wav",    # 豹
+    "R6": "animal_tiger.wav",      # 虎
+    "R7": "animal_lion.mp3",       # 狮
+    "R8": "animal_elephant.mp3",   # 象
+}
+
 
 def synthesize_wood_move(path, seed=20261226, f0=172, f1=291, f2=455):
     """合成一个简短的木头棋盘落子音效并写入 wav，返回路径；失败返回 None
@@ -109,6 +121,7 @@ class AudioManager:
         self.music_loaded = False
         self.is_muted = False
         self.sound_warning = None
+        self._animal_sounds = {}
         self._wood_sounds = []
         self._wood_move_path = None
         self._wood_last_index = -1
@@ -135,6 +148,14 @@ class AudioManager:
                 setattr(self, attr, mixer.Sound(file=path))
             except Exception as exc:
                 print(f"音效加载失败({path}): {exc}")
+
+        # 动物叫声（缺失的自动跳过）
+        for ptype, filename in ANIMAL_SAMPLES.items():
+            try:
+                self._animal_sounds[ptype] = mixer.Sound(
+                    file=os.path.join(RES_DIR, filename))
+            except Exception:
+                pass
 
         # 警告音：缺失时现场合成，保证可用
         warn_path = os.path.join(RES_DIR, "warning.wav")
@@ -190,6 +211,9 @@ class AudioManager:
                       self.sound_warning):
             if sound:
                 sound.set_volume(volume)
+        for sound in self._animal_sounds.values():
+            if sound:
+                sound.set_volume(volume)
         for sound in self._wood_sounds:
             if sound:
                 sound.set_volume(volume)
@@ -226,6 +250,12 @@ class AudioManager:
         """禁止操作提示音（反复棋/悔棋次数用完等）"""
         if self.sound_warning:
             self.sound_warning.play()
+
+    def play_animal(self, piece_type):
+        """播放对应动物的叫声（走子/吃子时）"""
+        sound = self._animal_sounds.get(piece_type)
+        if sound is not None:
+            sound.play()
 
     def play_capture(self):
         if self.sound_capture:

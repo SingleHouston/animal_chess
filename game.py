@@ -1618,10 +1618,8 @@ class AnimalChessGame:
         if self.robot_side is not None and record.piece.color == self.robot_side:
             record.by_robot = True  # 棋谱里给机器人着法加 ◆ 标记
 
-        if record.captured is not None:
-            self.audio.play_capture()
-        else:
-            self.audio.play_move()
+        # 走子/吃子都播放攻方动物叫声（被吃方死亡暂不放音效）
+        self.audio.play_animal(record.piece.piece_type)
 
         self.selected_piece = None
         self.legal_moves = []
