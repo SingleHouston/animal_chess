@@ -1463,10 +1463,16 @@ class AnimalChessGame:
 
     def handle_mouse_click(self, pos, perspective=None):
         """处理鼠标点击"""
-        # 棋盘尺寸随布局变化（board_left 模式格子更小、位置右移），先同步再换算
-        self._sync_rules_layout(compact=False)
+        # 棋盘尺寸随布局变化（board_left 模式格子更小、位置右移），先同步再换算；
+        # 单窗口双棋盘时左侧红方是紧凑视图，必须按视角同步对应布局
         if perspective is not None:
             self.ui.set_perspective(perspective)
+            if self.dual_mode and self.dual_view is None:
+                self._sync_rules_layout(compact=perspective == RED_SIDE)
+            else:
+                self._sync_rules_layout(compact=False)
+        else:
+            self._sync_rules_layout(compact=False)
 
         if self.ui.lang_btn_rect.collidepoint(pos):
             self.ui.toggle_lang()
